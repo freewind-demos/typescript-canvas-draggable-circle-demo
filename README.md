@@ -2,20 +2,28 @@
 
 ## 简介
 
-在 HTML Canvas 上绘制一个圆形，并支持用鼠标拖动移动它的位置。
+在 HTML Canvas 上绘制一个圆形，支持用鼠标拖动；只有指针在圆上时才显示「手型」（`grab`），拖动中为 `grabbing`。使用 Vite 与 TypeScript 构建，逻辑在 `src/main.ts` 中实现。
 
 ## 快速开始
 
-### 运行
+### 环境要求
 
-直接用浏览器打开 `index.html` 文件即可。
+Node.js 与 pnpm（若未安装 pnpm，可先执行 `corepack enable` 或 `npm i -g pnpm`）。
+
+### 安装与运行
 
 ```bash
-# macOS
-open index.html
+pnpm install
+pnpm dev
+```
 
-# 或使用任意 HTTP 服务器
-python -m http.server 8080
+开发服务器会绑定本机所有网络接口并自动打开浏览器。
+
+生产构建与本地预览：
+
+```bash
+pnpm build
+pnpm preview
 ```
 
 ## 概念讲解
@@ -50,7 +58,7 @@ ctx.closePath();
 使用勾股定理计算点到圆心的距离：
 
 ```javascript
-function isInsideCircle(pos) {
+function isInsideCircle(pos, circle) {
   const dx = pos.x - circle.x;
   const dy = pos.y - circle.y;
   return Math.sqrt(dx * dx + dy * dy) <= circle.radius;
@@ -59,42 +67,41 @@ function isInsideCircle(pos) {
 
 ### 获取鼠标在 Canvas 上的位置
 
-需要考虑 Canvas 在页面中的偏移：
+既要减去画布在视口中的偏移，也要把 **CSS 显示尺寸** 换算到 **canvas 的 width/height 像素**，否则命中检测和绘图用的不是同一套坐标，会出现「圆外仍显示抓手」等问题：
 
 ```javascript
-function getMousePos(e) {
+function getCanvasPos(e, canvas) {
   const rect = canvas.getBoundingClientRect();
+  const rw = rect.width || 1;
+  const rh = rect.height || 1;
+  const sx = canvas.width / rw;
+  const sy = canvas.height / rh;
   return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
+    x: (e.clientX - rect.left) * sx,
+    y: (e.clientY - rect.top) * sy
   };
 }
 ```
 
-### 拖动逻辑
+### 拖动与光标
 
-1. `mousedown`：检测是否点击在圆形内，设置 `isDragging = true`
-2. `mousemove`：如果正在拖动，更新圆形位置并重绘
-3. `mouseup` / `mouseleave`：停止拖动
+1. `mousedown`：若点在圆内，设 `isDragging = true`。
+2. `mousemove`：若在拖动，更新圆心并重绘；同时根据是否在圆上（及是否拖动）设置 `cursor` 为 `default` / `grab` / `grabbing`。
+3. `mouseup` / `mouseleave`：结束拖动；离开画布时把光标恢复为默认。
 
 ## 完整示例
 
 ```javascript
-const circle = {
-  x: canvas.width / 2,
-  y: canvas.height / 2,
-  radius: 50,
-  isDragging: false
-};
+let isDragging = false;
 
 canvas.addEventListener('mousedown', (e) => {
-  if (isInsideCircle(getMousePos(e))) {
-    circle.isDragging = true;
+  if (isInsideCircle(getMousePos(e), circle)) {
+    isDragging = true;
   }
 });
 
 canvas.addEventListener('mousemove', (e) => {
-  if (circle.isDragging) {
+  if (isDragging) {
     const pos = getMousePos(e);
     circle.x = pos.x;
     circle.y = pos.y;
@@ -103,17 +110,20 @@ canvas.addEventListener('mousemove', (e) => {
 });
 
 canvas.addEventListener('mouseup', () => {
-  circle.isDragging = false;
+  isDragging = false;
 });
 ```
 
 ## 完整讲解
 
-这个 Demo 演示了 Canvas 的基本交互功能。
+这个 Demo 演示了 Canvas 的基本交互：一个圆、按下在圆内才能拖、移动时跟随鼠标重绘。
 
 实现拖动的关键是三个事件：
-1. **mousedown**：当鼠标按下时，检查鼠标位置是否在圆形内，如果是就开始拖动
-2. **mousemove**：当鼠标移动时，如果正在拖动，就更新圆心的 x,y 坐标，然后重新绘制
-3. **mouseup / mouseleave**：当鼠标松开或离开时，停止拖动状态
 
-核心原理很简单：维护一个 `isDragging` 状态标志，在拖动状态下跟随鼠标移动更新坐标即可。
+1. **mousedown**：判断鼠标是否在圆内，是则进入拖动状态
+2. **mousemove**：若在拖动，更新圆心并 `draw`
+3. **mouseup / mouseleave**：退出拖动，避免指针离开画布后仍以为在拖
+
+光标只在「悬停圆上」或「正在拖动」时用手型，其它区域为默认箭头，通过 `mousemove` 里对 `isInsideCircle` 与 `isDragging` 的判断设置 `canvas.style.cursor` 即可。
+
+项目侧使用 Vite 打包 TypeScript：`index.html` 通过 `<script type="module" src="/src/main.ts">` 入口加载，便于类型检查与模块化扩展。
