@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Canvas 拖动圆形</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      background: #1a1a2e;
+    }
+    canvas {
+      background: #16213e;
+      border-radius: 8px;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="600" height="400"></canvas>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // 圆形的状态
+    const circle = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      radius: 50,
+      color: '#e94560',
+      isDragging: false
+    };
+
+    // 绘制圆形
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.beginPath();
+      ctx.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
+      ctx.fillStyle = circle.color;
+      ctx.fill();
+      ctx.closePath();
+
+      // 添加阴影效果
+      ctx.shadowColor = circle.color;
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.arc(circle.x, circle.y, circle.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // 获取鼠标在 canvas 上的位置
+    function getMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    // 检查点是否在圆形内
+    function isInsideCircle(pos) {
+      const dx = pos.x - circle.x;
+      const dy = pos.y - circle.y;
+      return Math.sqrt(dx * dx + dy * dy) <= circle.radius;
+    }
+
+    // 鼠标按下：开始拖动
+    canvas.addEventListener('mousedown', (e) => {
+      const pos = getMousePos(e);
+      if (isInsideCircle(pos)) {
+        circle.isDragging = true;
+      }
+    });
+
+    // 鼠标移动：拖动圆形
+    canvas.addEventListener('mousemove', (e) => {
+      if (circle.isDragging) {
+        const pos = getMousePos(e);
+        circle.x = pos.x;
+        circle.y = pos.y;
+        draw();
+      }
+    });
+
+    // 鼠标松开：停止拖动
+    canvas.addEventListener('mouseup', () => {
+      circle.isDragging = false;
+    });
+
+    // 鼠标离开 canvas：停止拖动
+    canvas.addEventListener('mouseleave', () => {
+      circle.isDragging = false;
+    });
+
+    // 初始绘制
+    draw();
+  </script>
+</body>
+</html>
